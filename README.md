@@ -1,44 +1,70 @@
 # SteadyBell Services website
 
-A responsive launch website for **SteadyBell Services** and `steadybellservices.com`, prepared for GitHub + Vercel.
+Responsive launch website for **SteadyBell Services** and `steadybellservices.com`, prepared for GitHub + Vercel.
 
-## What is included
+## September 13, 2026 update
 
-- `index.html` — complete one-page business website
-- `styles.css` — responsive SteadyBell visual system
-- `script.js` — mobile navigation, current year, and AJAX contact-form handling
-- `assets/steadybell-logo.svg` — editable vector brand mark
+This version adds the current onboarding/activation workflow and new brand treatment:
+
+- New SteadyBell wordmark in the header (`assets/steadybell-brand.png`)
+- Guided onboarding and forwarding-setup section
+- Typical activation language: **1–2 business days after first payment and completed onboarding**, subject to phone-provider/setup delays
+- Clear statement that clients keep their existing public business number
+- Call-forwarding setup and test calls before go-live
+- Billing cycle starts on the actual activation date
+- Monthly plans paid in advance; overages billed after the usage cycle closes
+- Expanded forwarding, activation, billing, cancellation, and coverage FAQs
+- Added `terms.html` with cancellation/refund terms
+- Added `privacy.html`
+- Added legal links to the footer and contact form
+- Updated sitemap
+
+Three original logo concepts are retained in `assets/brand-options/`. The live header uses option 3, cropped for web display.
+
+## Files
+
+- `index.html` — main website
+- `styles.css` — responsive visual system
+- `script.js` — mobile navigation, current year, and AJAX contact form
+- `terms.html` — website/service Terms of Service and cancellation/refund terms
+- `privacy.html` — Privacy Policy
+- `assets/steadybell-brand.png` — current header wordmark
+- `assets/steadybell-logo.svg` — compact mark used in footer
 - `assets/favicon.svg` — browser icon
-- `api/contact.js` — Vercel serverless contact-form endpoint
-- `package.json` — installs Nodemailer for the contact form
+- `assets/brand-options/` — alternate logo concepts
+- `api/contact.js` — Vercel serverless contact endpoint
+- `package.json` — Nodemailer dependency
 - `vercel.json` — clean URLs + basic security headers
-- `.env.example` — example email environment variables
+- `.env.example` — environment variable template
 - `404.html`, `robots.txt`, `sitemap.xml`
+- `SITE_UPDATE_NOTES.md` — deployment/legal review notes
 
-## 1. Put it on GitHub
+## Upload to GitHub
 
-1. Create a new GitHub repository, for example `steadybell-services-site`.
-2. Upload **the contents of this folder** to the repository root. Do not upload only the ZIP file.
-3. Commit the files.
+If you are replacing the existing site, upload **the contents of this folder to the repository root**, preserving the folder structure. Commit the changed/new files and let Vercel redeploy from GitHub.
 
-## 2. Import the repo into Vercel
+The most important changed/new files are:
 
-1. In Vercel choose **Add New > Project**.
-2. Import the new GitHub repository.
-3. Framework preset: **Other**.
-4. Root directory: repository root (`.`).
-5. No custom build command or output directory is required.
-6. Deploy.
+```text
+index.html
+styles.css
+terms.html
+privacy.html
+sitemap.xml
+404.html
+README.md
+SITE_UPDATE_NOTES.md
+assets/steadybell-brand.png
+assets/brand-options/logo-option-1.png
+assets/brand-options/logo-option-2.png
+assets/brand-options/logo-option-3.png
+```
 
-The public site will work immediately. The contact form needs the email environment variables below before it can send mail.
+The existing contact endpoint and environment-variable setup were not changed.
 
-## 3. Connect the contact form to your IONOS mailbox
+## Contact-form email environment variables
 
-Create the mailbox you want to receive leads at (for example `hello@steadybellservices.com`). Then in Vercel open:
-
-**Project > Settings > Environment Variables**
-
-Add:
+In Vercel, keep the existing variables configured for the SteadyBell mailbox:
 
 ```text
 SMTP_HOST=smtp.ionos.com
@@ -49,32 +75,9 @@ SMTP_FROM=hello@steadybellservices.com
 CONTACT_TO=hello@steadybellservices.com
 ```
 
-Use the real mailbox address/password. Do **not** put the real password into GitHub or `.env.example`.
+Never commit the actual mailbox password to GitHub.
 
-After adding or changing environment variables, redeploy the project so the serverless function receives them.
-
-If you use a different email provider later, change the SMTP values to that provider's settings.
-
-## 4. Connect steadybellservices.com
-
-After the Vercel deployment is working:
-
-1. Open **Project > Settings > Domains** in Vercel.
-2. Add `steadybellservices.com` and `www.steadybellservices.com`.
-3. Keep DNS hosted at IONOS if you are using IONOS email.
-4. Add only the A/CNAME records Vercel shows for the website.
-5. Do not delete IONOS MX/email records.
-6. Make `steadybellservices.com` the primary domain and redirect `www` to it if desired.
-
-## Before going live
-
-- Test the site on desktop and mobile.
-- Submit the contact form yourself and confirm the lead email arrives.
-- Confirm the pricing and launch hours are still correct.
-- Review the service agreement before accepting the first paying client.
-- If your mailbox is not `hello@steadybellservices.com`, update Vercel environment variables only; the site itself does not publicly hard-code an email address.
-
-## Current site copy assumptions
+## Current website assumptions
 
 - Live coverage: Monday–Friday, 8 AM–5 PM Central
 - Missed Call Rescue: $99/month, 50 minutes, $2.50/min overage
@@ -82,7 +85,12 @@ After the Vercel deployment is working:
 - Overflow 200: $379/month, 200 minutes, $2.25/min overage
 - Optional authorized outbound work: $55/hour, billed in 15-minute increments
 - Standard $49 onboarding fee currently waived
-- Standard plan usage billed in 30-second increments
+- Standard usage billed in 30-second increments
 - Unused minutes do not roll over
+- First monthly payment is collected before activation
+- Billing period begins on the actual go-live date
+- Most accounts are expected to activate within 1–2 business days after payment and completed onboarding, but carrier/phone-system issues can extend setup
 
-Update the copy before launch if any of those policies change.
+## Legal-page review
+
+The included Terms and Privacy Policy are practical starting drafts based on the current SteadyBell workflow. They are **not a substitute for review by an Arkansas attorney**, especially before scaling into additional states, recording calls, handling regulated/sensitive information, hiring staff, or materially changing payment/cancellation practices.
