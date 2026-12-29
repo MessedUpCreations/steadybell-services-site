@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>SteadyBell | Practice desk</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5ef;color:#172e30;font:15px/1.45 "Segoe UI",sans-serif}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{background:#142e30;color:white;padding:15px 4%}header b{font: bold 24px Georgia}header span{color:#ffda98}header select{margin-left:auto;width:auto}
+main{max-width:1160px;margin:auto;padding:18px}nav{border-bottom:1px solid #cbd8d5;padding-bottom:12px;margin-bottom:18px}
+button,input,textarea,select{font:inherit;padding:10px 12px;border:1px solid #afc3bf;border-radius:8px;background:white;color:inherit;max-width:100%}
+input,select,textarea{width:100%;display:block;color:#173737;margin-top:4px}button{cursor:pointer;font-weight:600}button:hover{border-color:#2c675e;background:#e1eeea}
+.primary,[aria-pressed=true]{background:#25665d;color:white;border-color:#25665d}.primary:hover,[aria-pressed=true]:hover{background:#154640}
+button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus,select:focus,textarea:focus{outline:3px solid #cf9225;outline-offset:2px}
+.grid{display:grid;grid-template-columns: minmax(270px,2fr) minmax(0,3fr);gap:18px;align-items:start}
+article{background:white;border:1px solid #dce3df;border-radius:16px;padding:20px;margin-bottom:14px;overflow-wrap:anywhere}
+h1,h2,p{margin:0 0 12px}h1{font: bold 28px Georgia}h2{font-size:19px}small,label{font-size:14px;font-weight:600}
+blockquote{margin:16px 0;background:#e8f2ed;padding:16px;border-left:4px solid #477d74;font:20px/1.45 Georgia}
+.fields,.metrics{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metrics{grid-template-columns:repeat(3,1fr)}.wide{grid-column:1/-1}
+#timer{font: bold 24px monospace;margin-left:auto}#phase,.tag{color:#784512;background:#fff1d6;padding:5px 10px;border-radius:6px}
+hr{border:0;border-top:1px solid #dee5e2;margin:16px 0}.end{margin-left:auto}#notice{color:#883e17;font-weight:bold}progress{width:100%;accent-color:#276c5f}
+@media(max-width:720px){.grid,.metrics,.fields{grid-template-columns:1fr}main{padding:10px}article{padding:14px}header select{margin:0}nav{gap:6px}button{padding:10px}}
+</style></head><body>
+<header><b>SteadyBell</b><span>Practice only · Fictional data</span><select id="status" aria-label="Operator status"><option>Available</option><option>Break</option><option>Offline</option></select></header>
+<main>
+<nav><button data-view="desk">Call desk</button><button data-view="queue" id="inbox">Handoffs</button><button data-view="admin">Admin</button><button class="end" id="reset">Reset session</button></nav>
+<p id="notice" role="status"></p>
+<section id="desk" class="grid">
+<article><div class="row"><span id="phase">Ready</span><output id="timer" aria-label="Phase duration">00:00</output></div><hr>
+<label>Simulated incoming line<select id="line"></select></label>
+<blockquote id="greeting"></blockquote><p id="rule"></p><p id="route"></p>
+<button class="primary" id="answer">Answer practice call</button>
+<hr><small>Caller role for your practice partner</small><p id="prompt"></p>
+</article>
+<article><h1>Call intake</h1><p id="hint">Choose a line and answer to begin.</p>
+<form id="intake" autocomplete="off"><fieldset class="fields" disabled style="border:none;padding:0;margin:0;min-width:0">
+<label>Caller<input name="caller" required maxlength="60" pattern=".*\S.*"></label>
+<label>Callback number<input name="phone" required type="tel" pattern=".*[0-9].*" maxlength="30"></label>
+<label>Service area<input name="area" required maxlength="60" pattern=".*\S.*"></label>
+<label>Priority<select name="priority"><option>Routine</option><option>Urgent</option></select></label>
+<label class="wide">Reason for calling<textarea rows="2" name="reason" required maxlength="350"></textarea></label>
+<label class="wide">Requested next step<input name="action" required maxlength="150" pattern=".*\S.*"></label>
+<button class="primary wide" id="save" disabled>Save handoff draft</button>
+</fieldset></form></article></section>
+<section id="queue" hidden><h1>Handoffs</h1><p>Read each draft to your practice partner. Confirm only after they acknowledge it. No message leaves this page.</p><div id="cards"></div></section>
+<section id="admin" hidden><h1>Practice accounts</h1><p>One simulated billing cycle. Example plans and usage include training calls. No invoices are created.</p><div id="stats" class="metrics"></div><div id="accounts"></div>
+<p>Minutes include talk and immediate wrap time rounded up together to 30 seconds. Monthly projection includes plan fees and overages only.</p></section>
+<footer>Local simulation · No login or live phone connection · Refreshing clears your session. Never enter real customer information.</footer></main>
+<script>
+const $=id=>document.getElementById(id);
+const clients=[
+ {name:'Elm Plumbing',contact:'Pat',rule:'Ask for the service area and issue. Never quote a price or promise arrival.',prompt:'Sam • 202-555-0101 • Maple Street. Ask for a faucet estimate and a callback after 2.',plan:0,used:39},
+ {name:'Lake Cleaning',contact:'Jo',rule:'Collect a preferred date. Only Jo can confirm schedule changes.',prompt:'Alex • 202-555-0102 • Park Avenue. Ask to move today’s visit. Mark urgent and rehearse a delayed reply.',plan:1,used:99.5}
+];
+const plans=[['Missed Call Rescue',50,99,2.5],['Overflow 100',100,199,2.5],['Overflow 200',200,379,2.25]];
+let calls=[],start=null,end=null,client=null;
+const money=n=>'$'+n.toFixed(2);
+const seconds=ms=>Math.max(0,Math.ceil(ms/1000));
+function usage(i){
+ const a=clients[i], [name,limit,fee,rate]=plans[a.plan];
+ const used=calls.filter(c=>c.client===i).reduce((sum,c)=>sum+c.minutes,a.used);
+ return {name,used,limit,fee,extra:Math.max(0,used-limit)*rate};
+}
+function node(parent,tag,content,cls=''){
+ const el=document.createElement(tag);el.textContent=content;el.className=cls;parent.append(el);return el;
+}
+function view(id){
+ document.querySelectorAll('main section').forEach(s=>{s.hidden=s.id!==id;s.style.display=s.hidden?'none':''});
+ document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===id)));
+ $('notice').textContent='';
+ if(id==='queue')renderQueue();
+ if(id==='admin')renderAdmin();
+}
+function renderQueue(){
+ const root=$('cards');root.replaceChildren();
+ if(!calls.length)node(root,'article','No practice calls yet.');
+ [...calls].reverse().sort((a,b)=>Number(b.urgent&&!b.done)-Number(a.urgent&&!a.done)).forEach(c=>{
+ const box=node(root,'article',''),a=clients[c.client];
+ node(box,'h2',a.name+' → '+a.contact+' · '+(c.done?'Confirmed':c.urgent?'Urgent — escalate now':'Pending'));
+ node(box,'p',[c.caller,c.phone,c.area].join(' · '));
+ node(box,'p',c.reason+' → '+c.action);
+ node(box,'p',c.talk+'s talk + '+c.wrap+'s wrap · '+c.minutes+' min rounded');
+ if(!c.done)node(box,'button','Confirm practice receipt','primary').onclick=()=>{c.done=true;count();renderQueue()};
+ });
+}
+function count(){$('inbox').textContent='Handoffs ('+calls.filter(c=>!c.done).length+')'}
+function renderAdmin(){
+ const root=$('accounts'),stats=$('stats');root.replaceChildren();stats.replaceChildren();
+ let total=0;
+ clients.forEach((a,i)=>{
+ const u=usage(i),box=node(root,'article','');total+=u.fee+u.extra;
+ node(box,'h2',a.name+' · '+money(u.fee+u.extra));
+ const label=node(box,'label','Practice plan'),sel=node(label,'select','');
+ plans.forEach(([name,min,fee])=>node(sel,'option',name+' · '+min+' min · '+money(fee)));
+ sel.selectedIndex=a.plan;sel.onchange=()=>{a.plan=sel.selectedIndex;renderAdmin()};
+ const bar=node(box,'progress','');bar.max=u.limit;bar.value=u.used;bar.setAttribute('aria-label',a.name+' usage');
+ node(box,'p',u.used+' / '+u.limit+' minutes including '+a.used+' starting minutes · '+money(u.extra)+' overage');
+ if(u.used>=u.limit*.8)node(box,'span',u.used>=u.limit?'Allowance reached':'80% usage alert','tag');
+ });
+ ['Calls logged · '+calls.length,'Pending · '+calls.filter(c=>!c.done).length,'Projected · '+money(total)].forEach(s=>node(stats,'article',s));
+}
+
+const form=$('intake'),line=$('line'),answer=$('answer'),statusBox=$('status');
+function tick(){
+ const t=start===null?0:Math.floor((performance.now()-(end??start))/1000);
+ $('timer').textContent=[Math.floor(t/60),t%60].map(v=>String(v).padStart(2,'0')).join(':');
+}
+function refresh(){
+ const a=clients[line.selectedIndex],live=start!==null,wrap=end!==null;
+ $('greeting').textContent='Thank you for calling '+a.name+'. How can I help you?';
+ $('rule').textContent=a.rule;
+ $('route').textContent='Send practice handoff to '+a.contact+'.';
+ $('prompt').textContent=a.prompt;
+ line.disabled=statusBox.disabled=live;
+ form.querySelector('fieldset').disabled=!live;
+ $('save').disabled=!wrap;
+ answer.disabled=wrap||statusBox.selectedIndex!==0;
+ answer.textContent=live?'End practice call':'Answer practice call';
+ $('phase').textContent=wrap?'Wrap time':live?'Talking':statusBox.value;
+ $('hint').textContent=wrap?'Check the details and save to stop wrap time.':live?'Read back the number. End the call before saving.':'Select Available and answer to begin.';
+ tick();
+}
+answer.onclick=()=>{
+ if(start===null){client=line.selectedIndex;start=performance.now();$('notice').textContent=''}
+ else if(end===null)end=performance.now();
+ refresh();
+ if(end===null)form.elements.caller.focus();
+};
+form.onsubmit=e=>{
+ e.preventDefault();
+ if(end===null)return;
+ const data=Object.fromEntries(new FormData(form));
+ if(!data.reason.trim()){$('notice').textContent='Enter the reason for calling.';return}
+ const now=performance.now();
+ calls.push({...data,client,urgent:data.priority==='Urgent',done:false,talk:seconds(end-start),wrap:seconds(now-end),minutes:Math.ceil((now-start)/30000)/2});
+ start=end=client=null;form.reset();refresh();count();view('queue');
+};
+clients.forEach(a=>node(line,'option',a.name));
+line.onchange=statusBox.onchange=refresh;
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));
+$('reset').onclick=()=>{if(confirm('Discard all practice calls and reset plans?'))location.reload()};
+view('desk');count();refresh();setInterval(tick,500);
+</script></body></html>
